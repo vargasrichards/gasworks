@@ -16,7 +16,8 @@
 ##' susceptibility to infection and probability of symptoms if infected;
 ##' see [model_parameters()]. The uninfected compartment `U` is a matrix
 ##' with a row for each age group and a column for each exposure class. The
-##' other compartments (`A`, `E`, `S`, `P`, `F` and `R`) are arrays with a
+##' other compartments (`A`, `E`, `S`, `P`, `F`, `R` and `T`, those treated
+##' with antibiotics; see [treatment_parameters()]) are arrays with a
 ##' third dimension for their stages. `prev_class` gives the proportion of
 ##' each age group in each exposure class.
 ##'

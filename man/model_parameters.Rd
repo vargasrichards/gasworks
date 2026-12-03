@@ -14,8 +14,8 @@ model_parameters(
 \arguments{
 \item{gas_pars}{A list of named model parameters. Those describing
 immunity (\code{n_class}, \code{eta_U}, \code{eta_S}, \code{eta_F}, \code{delta_R}, \code{p_R} and
-\code{prev_R})
-are optional.}
+\code{prev_R}) and treatment (\code{p_treat_S}, \code{p_treat_F}, \code{theta_T} and
+\code{delta_T}) are optional.}
 
 \item{initial_pars}{default NULL uses \code{\link[=initial_parameters]{initial_parameters()}} to
 calculate the starting position}
@@ -61,4 +61,10 @@ instead be given, and is then used as it is.
 that follows every symptomatic infection, and a proportion \code{p_R} of
 asymptomatic infections. The default, a duration of zero, has none.
 }
+
+Treatment with antibiotics is optional (see \code{\link[=treatment_parameters]{treatment_parameters()}}):
+a proportion \code{p_treat_S} of cases of GAS pharyngitis and \code{p_treat_F}
+of cases of scarlet fever are treated, and are then infectious
+(\code{theta_T}, relative to untreated symptomatic infection) for \code{delta_T}
+days on average. The default is that nobody is treated.
 }

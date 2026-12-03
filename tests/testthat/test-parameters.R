@@ -12,7 +12,7 @@ test_that("initial_parameters works as expected", {
   pars <- example_parameters()
   init_pars <- initial_parameters(pars)
   expect_equal(names(init_pars),
-               paste0(c("A", "E", "S", "P", "F", "R", "U"), 0))
+               paste0(c("A", "E", "S", "P", "F", "R", "T", "U"), 0))
   expect_equivalent(pars$N0, sum(unlist(init_pars)))
   expect_equivalent(init_pars$A0, pars$N0 * pars$prev_A)
   expect_equivalent(init_pars$R0, (pars$N0 - init_pars$A0) * pars$prev_R)

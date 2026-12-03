@@ -54,7 +54,9 @@ exposure_effect <- function(eta, n_class) {
 ##'   column for each exposure class, as made by [model_parameters()]),
 ##'   `p_R`, the durations
 ##'   `delta_A`, `delta_E`, `delta_S`, `delta_P`, `delta_F` and `delta_R`,
-##'   `rel_susceptibility`, `alpha` and `r_age`
+##'   `rel_susceptibility`, `alpha` and `r_age`, and optionally those for
+##'   treatment (`p_treat_S`, `p_treat_F`, `theta_T` and `delta_T`; see
+##'   [treatment_parameters()])
 ##' @return A matrix with a row for each age group and a column for each
 ##'   exposure class, whose rows sum to 1
 ##' @export
@@ -80,9 +82,16 @@ initial_exposure <- function(pars) {
 
   ## Mean time (in weeks) from infection to returning to the uninfected
   ## compartment, by age group and class
+  ## (a proportion of the cases of pharyngitis and of scarlet fever are
+  ## treated, and spend delta_T days in place of delta_S or delta_F)
   delta_R <- pars$delta_R
-  symptomatic <- pars$delta_E + (1 - p_F) * pars$delta_S +
-    p_F * (pars$delta_P + pars$delta_F) + delta_R
+  t_S <- pars$p_treat_S %||% 0
+  t_F <- pars$p_treat_F %||% 0
+  delta_T <- pars$delta_T %||% 1
+  theta_T <- pars$theta_T %||% 1
+  symptomatic <- pars$delta_E +
+    (1 - p_F) * ((1 - t_S) * pars$delta_S + t_S * delta_T) +
+    p_F * (pars$delta_P + (1 - t_F) * pars$delta_F + t_F * delta_T) + delta_R
   asymptomatic <- pars$delta_A + pars$p_R * delta_R
   episode <- (q * symptomatic + (1 - q) * asymptomatic) / 7
 
@@ -98,7 +107,11 @@ initial_exposure <- function(pars) {
   ## day of carriage there are `ratio / delta_A` days of infectious symptoms,
   ## where `ratio` is the mean of the first over the mean of the second,
   ## over the infections in an age group.
-  infectious <- (1 - p_F) * pars$delta_S + p_F * pars$delta_P
+  theta_F <- pars$theta_F %||% 1
+  infectious <- (1 - p_F) * ((1 - t_S) * pars$delta_S +
+                              t_S * theta_T * delta_T) +
+    p_F * (pars$delta_P + (1 - t_F) * theta_F * pars$delta_F +
+             t_F * theta_T * delta_T)
   carriage <- pars$prev_A
   force_of_infection <- function(ratio) {
     prevalence <- carriage * (pars$theta_A + ratio / pars$delta_A)

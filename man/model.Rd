@@ -20,7 +20,8 @@ is partial and builds with exposure, in that each class has its own
 susceptibility to infection and probability of symptoms if infected;
 see \code{\link[=model_parameters]{model_parameters()}}. The uninfected compartment \code{U} is a matrix
 with a row for each age group and a column for each exposure class. The
-other compartments (\code{A}, \code{E}, \code{S}, \code{P}, \code{F} and \code{R}) are arrays with a
+other compartments (\code{A}, \code{E}, \code{S}, \code{P}, \code{F}, \code{R} and \code{T}, those treated
+with antibiotics; see \code{\link[=treatment_parameters]{treatment_parameters()}}) are arrays with a
 third dimension for their stages. \code{prev_class} gives the proportion of
 each age group in each exposure class.
 

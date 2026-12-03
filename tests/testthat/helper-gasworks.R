@@ -70,6 +70,9 @@ upgrade_legacy_parameters <- function(pars) {
   for (nm in c("A0", "E0", "S0", "P0", "F0", "R0")) {
     pars[[nm]] <- array(pars[[nm]], c(n_group, 1, length(pars[[nm]]) / n_group))
   }
+  ## there was no treatment, and scarlet fever was not infectious
+  pars$T0 <- array(0, c(n_group, 1, 1))
+  pars$theta_F <- 0
   pars
 }
 
