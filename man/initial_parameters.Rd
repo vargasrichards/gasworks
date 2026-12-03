@@ -18,8 +18,8 @@ the start.}
 \value{
 A named list of initial model states: \code{U0} (a matrix with a row
 for each age group and a column for each exposure class), and \code{A0},
-\code{E0}, \code{S0}, \code{P0}, \code{F0} and \code{R0} (arrays with a third dimension for the
-stages of each compartment)
+\code{E0}, \code{S0}, \code{P0}, \code{F0}, \code{R0} and \code{T0} (arrays with a third dimension
+for the stages of each compartment)
 }
 \description{
 Initial conditions for the model. A proportion \code{prev_A} of

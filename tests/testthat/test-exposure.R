@@ -911,9 +911,10 @@ test_that("initial_exposure solves its equations", {
     q <- pars$p_symptoms[1, ]
     p_f <- pars$p_scarlet_fever[1, ]
     ## for each infection in a class: days of infectious symptoms (as
-    ## pharyngitis, or before the rash of scarlet fever), and the chance
-    ## of carriage
-    infectious <- q * ((1 - p_f) * pars$delta_S + p_f * pars$delta_P)
+    ## pharyngitis, or before and with the rash of scarlet fever), and the
+    ## chance of carriage
+    infectious <- q * ((1 - p_f) * pars$delta_S +
+                         p_f * (pars$delta_P + pars$theta_F * pars$delta_F))
     carrier <- 1 - q
     ## so, by age group, days of infectious symptoms for each day of
     ## carriage
@@ -1554,6 +1555,9 @@ test_that("the starting classes allow for scarlet fever that differs by age", {
                               eta_U = 0.7, p_S = 0.8, p_F = 0.5,
                               demographic_pars = demographic_parameters(2))
   pars$delta_F <- 60
+  ## (scarlet fever that is not infectious, so that its length does not also
+  ## raise the force of infection)
+  pars$theta_F <- 0
   base <- initial_exposure(pars)
   expect_equal(rowSums(base), c(1, 1))
   pars$p_scarlet_fever[1, ] <- 0

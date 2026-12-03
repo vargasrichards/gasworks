@@ -1,0 +1,212 @@
+---
+title: "Counterfactual treatment regimes"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Counterfactual treatment regimes}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7,
+                      fig.height = 4.5)
+```
+
+This vignette compares the course of GAS transmission under different
+regimes for treating pharyngitis and scarlet fever with antibiotics. It
+uses [tidyodin](https://github.com/mrc-ide/tidyodin) to run the model for a
+set of scenarios and to tidy the output for plotting.
+
+```{r setup, message = FALSE}
+library(gasworks)
+library(tidyodin)
+library(ggplot2)
+library(ghibli)
+theme_set(theme_bw())
+## colours from the "PonyoMedium" palette of ghibli, with its darkest for
+## the scenario with no treatment
+ponyo <- as.character(ghibli_palette("PonyoMedium"))
+cols_regime <- ponyo[c(1, 3, 4, 6)]
+```
+
+## Treatment in the model
+
+A proportion `p_treat_S` of new cases of GAS pharyngitis, and `p_treat_F` of
+new cases of scarlet fever, are treated. Treated people are still counted as
+cases, but move to the treated compartment `T` in place of `S` or `F`. There
+they are infectious at `theta_T` times the level of an untreated person with
+symptoms, for `delta_T` days on average, after which their infection ends as
+it would have done without treatment. `treatment_parameters()` makes these
+parameters, and folds any failure of treatment into the probabilities:
+
+```{r}
+treatment_parameters(p_treat_pharyngitis = 0.6, p_treat_scarlet_fever = 0.9,
+                     p_fail_pharyngitis = 0.1)
+```
+
+The default effect of treatment comes from the time for which people stay
+culture positive once treated: most children with GAS pharyngitis are
+culture negative within 24 hours of starting antibiotics. Allowing about a
+day from the start of symptoms to treatment, a treated person is in `T` for
+two days (`delta_T = 2`), about three quarters as infectious as without
+treatment over that time (`theta_T = 0.75`). Untreated, pharyngitis lasts
+4.3 days and scarlet fever 6, both fully infectious. See
+`?treatment_parameters` for the details.
+
+## Scenarios
+
+We use the example parameters for a model with a single age group, from
+which we remove the treatment probabilities, as those are what vary between
+scenarios. Everything else is the same in every run:
+
+```{r}
+pars <- example_parameters()
+pars[c("p_treat_S", "p_treat_F")] <- NULL
+```
+
+The regimes to compare are given as a data frame with a row for each, from
+no treatment to treating nearly every case:
+
+```{r}
+regimes <- data.frame(
+  regime = c("No treatment", "30% of pharyngitis", "60% of pharyngitis",
+             "90% of pharyngitis"),
+  p_treat_S = c(0, 0.3, 0.6, 0.9),
+  p_treat_F = c(0, 0.9, 0.9, 0.9))
+regimes$regime <- factor(regimes$regime, regimes$regime)
+regimes
+```
+
+`run_parameter_sets()` runs the model for each regime, with 20 stochastic
+realisations of each. The model starts two years before day zero so that
+it has settled into its seasonal cycle before the period of interest, and
+we keep the weekly output for the following three years:
+
+```{r}
+times <- seq(0, 3 * 365, by = 7)
+res <- run_parameter_sets(gasworks::model, regimes[-1], times = times,
+                          fixed = pars, n_particles = 20,
+                          time_start = -2 * 364, seed = 1)
+```
+
+The parameter sets are numbered in `sample`, in the order of the rows of
+`regimes`, which labels each trajectory with its regime:
+
+```{r}
+vars <- c(infections_inc = "Infections",
+          gas_pharyngitis_inc = "GAS pharyngitis",
+          scarlet_fever_inc = "Scarlet fever",
+          igas_inc = "Invasive GAS")
+traj <- tidy_trajectories(res, vars = c(names(vars), "treated_inc"))
+traj$regime <- regimes$regime[traj$sample]
+traj
+```
+
+## Weekly incidence
+
+Each line is the median of the realisations, and the band covers 95% of
+them:
+
+```{r, fig.height = 6}
+weekly <- traj[traj$variable %in% names(vars), ]
+weekly$variable <- factor(vars[as.character(weekly$variable)], vars)
+weekly$sample <- NULL
+
+ggplot(summarise_trajectories(weekly),
+       aes(time / 365, fill = regime, colour = regime)) +
+  geom_ribbon(aes(ymin = lower, ymax = upper), alpha = 0.25, colour = NA) +
+  geom_line(aes(y = median)) +
+  facet_wrap(vars(variable), scales = "free_y", ncol = 1) +
+  scale_colour_manual(values = cols_regime,
+                      aesthetics = c("colour", "fill")) +
+  scale_y_continuous(labels = scales::comma) +
+  labs(x = "Year", y = "Cases per week", colour = "Treatment",
+       fill = "Treatment")
+```
+
+## Cases averted
+
+Summing the weekly incidence over the three years for each realisation
+gives the total number of cases, which we compare with the median under no
+treatment:
+
+```{r}
+totals <- aggregate(value ~ regime + particle + variable,
+                    data = weekly[weekly$time > 0, ], FUN = sum)
+none <- aggregate(value ~ variable,
+                  data = totals[totals$regime == "No treatment", ],
+                  FUN = median)
+totals$averted <- 1 - totals$value / none$value[match(totals$variable,
+                                                       none$variable)]
+
+ggplot(totals[totals$regime != "No treatment", ],
+       aes(regime, averted, colour = regime)) +
+  geom_hline(yintercept = 0, colour = "grey50") +
+  geom_boxplot(outlier.shape = NA, show.legend = FALSE) +
+  geom_jitter(width = 0.15, alpha = 0.5, show.legend = FALSE) +
+  facet_wrap(vars(variable)) +
+  scale_y_continuous(labels = scales::percent) +
+  scale_colour_manual(values = cols_regime[-1]) +
+  labs(x = "Treatment of pharyngitis (scarlet fever 90% treated)",
+       y = "Cases averted over three years") +
+  theme(axis.text.x = element_text(angle = 20, hjust = 1))
+```
+
+Treatment shortens the time for which symptomatic people are infectious,
+but not asymptomatic carriage, which is never treated, so even treating
+90% of pharyngitis averts only around a fifth of infections over the three
+years. It also changes the timing of the seasonal epidemics, as the weekly
+incidence above shows: with fewer people infected in one season, more
+remain susceptible for the next. Invasive disease falls further than
+infections do. The risk of invasive disease applies to the whole population
+at the force of infection, whereas infections occur only among those not
+already infected: with less transmission more people remain uninfected,
+which partly offsets the fall in infections, but not in invasive disease.
+
+These example parameters are not fitted to data, so the numbers here
+illustrate the method rather than the size of the effect.
+
+## The effect of treatment
+
+How much treatment reduces transmission depends on how quickly it makes
+people non-infectious, which is uncertain. A grid of values of `theta_T` and
+`delta_T`, with 60% of pharyngitis and 90% of scarlet fever treated, shows
+how sensitive the result is to them. Deterministic runs (with the random
+draws replaced by their expectations) are enough to compare the scenarios:
+
+```{r}
+grid <- expand.grid(theta_T = c(0, 0.25, 0.5, 0.75, 1),
+                    delta_T = c(1, 2, 3, 4))
+pars_grid <- pars[setdiff(names(pars), c("theta_T", "delta_T"))]
+fixed <- c(pars_grid, list(p_treat_S = 0.6, p_treat_F = 0.9))
+res_grid <- run_parameter_sets(gasworks::model, grid, times = times,
+                               fixed = fixed, deterministic = TRUE,
+                               time_start = -2 * 364)
+base <- run_parameter_sets(gasworks::model, data.frame(p_treat_S = 0),
+                           times = times,
+                           fixed = c(pars_grid, list(p_treat_F = 0)),
+                           deterministic = TRUE, time_start = -2 * 364)
+
+infections <- function(res) {
+  y <- tidy_trajectories(res, vars = "infections_inc")
+  aggregate(value ~ sample, data = y[y$time > 0, ], FUN = sum)
+}
+no_treatment <- infections(base)$value
+sensitivity <- cbind(grid, averted = 1 - infections(res_grid)$value /
+                       no_treatment)
+
+ggplot(sensitivity, aes(delta_T, averted, colour = factor(theta_T))) +
+  geom_line() +
+  geom_point() +
+  scale_y_continuous(labels = scales::percent) +
+  scale_colour_manual(values = ponyo[2:6]) +
+  labs(x = "Mean days in T from the start of symptoms (delta_T)",
+       y = "Infections averted over three years",
+       colour = "Relative\ninfectiousness\n(theta_T)")
+```
+
+Treatment that ends infectiousness at once (`theta_T = 0`) averts the
+same number of infections however long people stay in `T`. Otherwise, the
+longer treated people stay infectious, the less treatment achieves: treated
+people who remain fully infectious for about as long as untreated
+pharyngitis (`theta_T = 1`, `delta_T = 4`) avert almost nothing.

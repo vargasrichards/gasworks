@@ -38,12 +38,15 @@ export(model_simulate)
 export(model_week)
 export(model_week_date)
 export(seasonal_carriage)
+export(treatment_parameters)
 importFrom(extraDistr,ddirichlet)
-importFrom(stats,dbinom)
-importFrom(stats,dgamma)
-importFrom(stats,dlnorm)
-importFrom(stats,dmultinom)
-importFrom(stats,dnbinom)
-importFrom(stats,dnorm)
-importFrom(stats,rexp)
+importFrom(stats,
+  dbinom,
+  dgamma,
+  dlnorm,
+  dmultinom,
+  dnbinom,
+  dnorm,
+  rexp
+)
 useDynLib(gasworks, .registration = TRUE)

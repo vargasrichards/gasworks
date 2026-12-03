@@ -45,6 +45,12 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_positive_integer(k_F, 1)
     assert_positive_integer(k_R, 1)
     assert_unit_interval(theta_A, 1)
+    assert_nonnegative(theta_F, 1)
+    assert_unit_interval(p_treat_S, 1)
+    assert_unit_interval(p_treat_F, 1)
+    assert_nonnegative(theta_T, 1)
+    assert_positive(delta_T, 1)
+    assert_positive_integer(k_T, 1)
     assert_nonnegative_integer(alpha)
     assert_nonnegative_integer(U0, n_group * n_class)
     assert_nonnegative_integer(A0, n_group * n_class * k_A)
@@ -53,6 +59,7 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_nonnegative_integer(P0, n_group * n_class * k_P)
     assert_nonnegative_integer(F0, n_group * n_class * k_F)
     assert_nonnegative_integer(R0, n_group * n_class * k_R)
+    assert_nonnegative_integer(T0, n_group * n_class * k_T)
     assert_dim(U0, c(n_group, n_class))
     assert_dim(A0, c(n_group, n_class, k_A))
     assert_dim(E0, c(n_group, n_class, k_E))
@@ -60,6 +67,7 @@ check_gas_parameters <- function(pars, n_group = 1) {
     assert_dim(P0, c(n_group, n_class, k_P))
     assert_dim(F0, c(n_group, n_class, k_F))
     assert_dim(R0, c(n_group, n_class, k_R))
+    assert_dim(T0, c(n_group, n_class, k_T))
     assert_dim(gamma, c(n_group, n_group))
     assert_nonnegative(gamma)
     if (!isTRUE(all.equal(unname(gamma), t(unname(gamma))))) {
@@ -188,10 +196,16 @@ no_gas_parameters <- function(n_group = 1) {
 ##'   * A period of complete immunity (lasting `delta_R` days on average)
 ##'     that follows every symptomatic infection, and a proportion `p_R` of
 ##'     asymptomatic infections. The default, a duration of zero, has none.
+##'
+##'   Treatment with antibiotics is optional (see [treatment_parameters()]):
+##'   a proportion `p_treat_S` of cases of GAS pharyngitis and `p_treat_F`
+##'   of cases of scarlet fever are treated, and are then infectious
+##'   (`theta_T`, relative to untreated symptomatic infection) for `delta_T`
+##'   days on average. The default is that nobody is treated.
 ##' @param gas_pars A list of named model parameters. Those describing
 ##'   immunity (`n_class`, `eta_U`, `eta_S`, `eta_F`, `delta_R`, `p_R` and
-##'   `prev_R`)
-##'   are optional.
+##'   `prev_R`) and treatment (`p_treat_S`, `p_treat_F`, `theta_T` and
+##'   `delta_T`) are optional.
 ##' @param initial_pars default NULL uses [initial_parameters()] to
 ##' calculate the starting position
 ##' @param demographic_pars default NULL uses `demographic_parameters()`)
@@ -228,6 +242,11 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   pars$k_P <- 1
   pars$k_F <- 2
   pars$k_R <- 1
+  pars$k_T <- 1
+
+  ## those with scarlet fever are as infectious as those with pharyngitis,
+  ## unless given
+  pars$theta_F <- pars$theta_F %||% 1
 
   ## immunity; defaults are used only where not supplied: one exposure class
   ## (no partial immunity) and no period of complete immunity
@@ -237,6 +256,13 @@ model_parameters <- function(gas_pars, initial_pars = NULL,
   pars$delta_R <- pars$delta_R %||% 0
   pars$p_R <- pars$p_R %||% 0
   pars$prev_R <- pars$prev_R %||% rep(0, n_group)
+
+  ## treatment; by default nobody is treated (see treatment_parameters()
+  ## for the effect of treatment that is used where none is given)
+  no_treatment <- treatment_parameters()
+  for (nm in names(no_treatment)) {
+    pars[[nm]] <- pars[[nm]] %||% no_treatment[[nm]]
+  }
 
   ## the probability that an infection is symptomatic, and that a
   ## symptomatic infection becomes scarlet fever, by age group and class
@@ -357,8 +383,8 @@ demographic_parameters <- function(n_group = 1) {
 ##'   the start.
 ##' @return A named list of initial model states: `U0` (a matrix with a row
 ##'   for each age group and a column for each exposure class), and `A0`,
-##'   `E0`, `S0`, `P0`, `F0` and `R0` (arrays with a third dimension for the
-##'   stages of each compartment)
+##'   `E0`, `S0`, `P0`, `F0`, `R0` and `T0` (arrays with a third dimension
+##'   for the stages of each compartment)
 ##' @export
 initial_parameters <- function(pars) {
 
@@ -405,6 +431,7 @@ initial_parameters <- function(pars) {
   ret$P0 <- empty(pars$k_P)
   ret$F0 <- empty(pars$k_F)
   ret$R0 <- by_class(n_R, pars$k_R)
+  ret$T0 <- empty(pars$k_T %||% 1)
 
   # set initial uninfecteds
   ret$U0 <- split_by_proportion(

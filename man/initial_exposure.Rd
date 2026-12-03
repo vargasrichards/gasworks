@@ -13,7 +13,9 @@ initial_exposure(pars)
 column for each exposure class, as made by \code{\link[=model_parameters]{model_parameters()}}),
 \code{p_R}, the durations
 \code{delta_A}, \code{delta_E}, \code{delta_S}, \code{delta_P}, \code{delta_F} and \code{delta_R},
-\code{rel_susceptibility}, \code{alpha} and \code{r_age}}
+\code{rel_susceptibility}, \code{alpha} and \code{r_age}, and optionally those for
+treatment (\code{p_treat_S}, \code{p_treat_F}, \code{theta_T} and \code{delta_T}; see
+\code{\link[=treatment_parameters]{treatment_parameters()}})}
 }
 \value{
 A matrix with a row for each age group and a column for each

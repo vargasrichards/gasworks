@@ -47,7 +47,7 @@ from \code{N0} at day zero.}
 An array with dimensions state x particle x time. The rows are
 named after the model states, with a numeric suffix for those that are
 arrays (e.g. \code{prev_A1}, \code{prev_A2}), counting through the age groups for
-each exposure class and stage in turn. Use \code{\link[dust2:dust_unpack]{dust2::dust_unpack_state()}}
+each exposure class and stage in turn. Use \code{\link[dust2:dust_unpack_state]{dust2::dust_unpack_state()}}
 to recover the arrays where there is more than one exposure class.
 }
 \description{
